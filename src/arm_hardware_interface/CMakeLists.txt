@@ -12,6 +12,7 @@ find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(rover_arm_common REQUIRED)
+find_package(rover_moteus_common REQUIRED)
 find_package(serial REQUIRED)
 
 # Where comms.h / device_ids.h live. Only the header is needed (we use the
@@ -31,9 +32,8 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../external_pkgs/moteus moteus_buil
 include_directories(include stepper_arm ${COMMS_DIR})
 
 # CAN-FD driver for arm
-add_executable(moteus_driver src/moteus_driver_node.cpp)
-target_link_libraries(moteus_driver moteus::cpp)
-ament_target_dependencies(moteus_driver rclcpp rover_msgs std_msgs sensor_msgs rover_arm_common)
+add_executable(moteus_driver src/arm_driver_node.cpp)
+ament_target_dependencies(moteus_driver rclcpp rover_msgs std_msgs sensor_msgs rover_arm_common rover_moteus_common)
 
 # Legacy Stepper Arm
 add_executable(stepper_arm_driver stepper_arm/ArmSerialInterface.cpp)

@@ -12,16 +12,15 @@ find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rover_msgs REQUIRED)
-
-# Ensure Phidget22 SDK is located
-# set(CMAKE_PREFIX_PATH "/path/to/phidget22/sdk" ${CMAKE_PREFIX_PATH})
+find_package(rover_arm_common REQUIRED) # needed by controller_config.h (motor_addressing.h)
+find_package(rover_moteus_common REQUIRED)
 
 # Include directories (header files)
 include_directories(include)
 
 # Define executables
 add_executable(drive_control_node src/drive_control.cpp)
-add_executable(motor_control_node src/motor_control.cpp)
+add_executable(motor_control_node src/drive_driver_node.cpp)
 add_executable(wheel_speed_node src/wheel_speed.cpp)
 
 # Link dependencies for drive_control_node
@@ -29,6 +28,15 @@ ament_target_dependencies(drive_control_node
   rclcpp
   geometry_msgs
   sensor_msgs
+  rover_arm_common
+)
+
+# Gamepad mappings + process_joy_input live in arm_control's controller_config.h.
+# Header-only use, so include it straight from the source tree (same pattern as
+# arm_hardware_interface's COMMS_DIR) instead of find_package(arm_control),
+# which would drag in the whole MoveIt dependency stack.
+target_include_directories(drive_control_node PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/../arm_control/include
 )
 
 # Link dependencies for motor_control_node
@@ -37,6 +45,8 @@ ament_target_dependencies(motor_control_node
   geometry_msgs
   sensor_msgs
   rover_msgs
+  rover_moteus_common
+  std_msgs
 )
 
 # Link dependencies for wheel_speed_node
@@ -47,9 +57,6 @@ ament_target_dependencies(wheel_speed_node
   std_msgs  # Added std_msgs
   rover_msgs
 )
-
-# Ensure linking with Phidget22 (if not found automatically)
-target_link_libraries(motor_control_node phidget22)
 
 # Set include directories
 target_include_directories(drive_control_node PUBLIC
