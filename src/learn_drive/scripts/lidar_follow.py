@@ -9,11 +9,13 @@ What it does, every time a new lidar turn (/scan) arrives:
   3. Not locked on yet: locks onto the closest small blob that is straight-ish ahead (+-30 deg)
      and within 3 m. That's you, standing in front of the rover when you start it.
      Locked on: picks the small blob nearest to where you were last time.
+     With target_source:=astronaut, Orion's camera picks the person instead (see below).
   4. Drives: turns toward you (faster the further off to the side you are) and drives forward
      (faster the further you are beyond 2 m). Stops at 2 m. Never reverses.
 
 Safety:
-  - Loses you for 1 s -> stops. Step back in front of it (within 3 m) to start again.
+  - Loses you for 1 s -> stops. Step back in front of it (within 3 m) to start again
+    (astronaut mode: Orion has to point at someone again).
   - Anything closer than 0.7 m straight ahead -> no driving forward.
   - No lidar data for 1 s -> stops.
   - Sends /cmd_vel 20 times a second (the mini rover stops after 0.5 s without commands).
@@ -22,9 +24,25 @@ Safety:
 
 Distances are measured from the lidar (front middle of the rover), x forward, y left.
 
+With Orion choosing the person (target_source:=astronaut):
+  - Orion's camera says where the astronaut is (/astronaut/position, a point in camera_link) and
+    the mission node says what to do (/astronaut/mode, a string). Both are optional: without
+    target_source:=astronaut neither topic is used.
+  - It only follows while the mode is FOLLOW. Any other mode: stops and unlocks.
+  - It locks onto the person-sized blob closest to Orion's position, if that blob is within 0.7 m
+    of it. A position older than 0.5 s is not used. No fresh position: it stays unlocked.
+  - While locked it tracks the blob with the lidar, as above. If Orion's position matches a
+    different blob (more than 0.7 m from the one it follows), it switches: the camera decides who
+    the astronaut is, the lidar only tracks.
+  - The position is not corrected for the rover's own motion. It is only used while fresh, so the
+    error stays small.
+  - The position is turned into the scan's frame with TF, so camera_link and the scan frame must
+    be in one TF tree. A point it can't transform is ignored.
+
 Run:
   python3 lidar_follow.py                                   # laptop simulation
   python3 lidar_follow.py --ros-args -p dry_run:=true       # check what it sees, no driving
+  python3 lidar_follow.py --ros-args -p target_source:=astronaut    # Orion picks the person
   python3 lidar_follow.py --ros-args -p turn_sign:=-1 -p min_linear_speed:=0.5 -p min_turn_speed:=0.4
 """
 import math
@@ -34,9 +52,13 @@ try:
     import rclpy
     from rclpy.node import Node
     from rclpy.executors import ExternalShutdownException
-    from rclpy.qos import qos_profile_sensor_data
+    from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
     from geometry_msgs.msg import PointStamped, Twist
     from sensor_msgs.msg import LaserScan
+    from std_msgs.msg import String
+    from rclpy.time import Time
+    import tf2_ros
+    from tf2_geometry_msgs import do_transform_point
 except ImportError:          # lets the follow logic be tested without ROS installed
     rclpy = None
     Node = object
@@ -48,6 +70,12 @@ DEFAULTS = {
     'scan_topic': '/scan',
     'cmd_vel_topic': '/cmd_vel',
     'target_topic': '/follow/target',     # where it thinks you are, for RViz
+    # where the person comes from
+    'target_source': 'lidar',    # 'lidar': closest blob in front. 'astronaut': the blob Orion points at
+    'astronaut_topic': '/astronaut/position',   # PointStamped from Orion (only used with 'astronaut')
+    'mode_topic': '/astronaut/mode',            # String from the mission node: follow only in FOLLOW
+    'astronaut_max_age': 0.5,    # s: an Orion position older than this is not used
+    'astronaut_match_distance': 0.7,   # m: a blob this close to Orion's position is the astronaut
     # how the lidar sits on the rover
     'lidar_yaw_deg': 0.0,        # which way the lidar's 0 deg points, relative to the rover's front (+ = left)
     'view_half_angle_deg': 60.0, # only use readings within this angle of straight ahead (rest = rover body)
@@ -101,6 +129,8 @@ class Settings:
         self.turn_deadband = math.radians(self.turn_deadband_deg)
         self.drive_max_angle = math.radians(self.drive_max_angle_deg)
         self.safety_half_angle = math.radians(self.safety_half_angle_deg)
+        if self.target_source not in ('lidar', 'astronaut'):
+            raise ValueError(f"target_source must be 'lidar' or 'astronaut', not {self.target_source!r}")
 
 
 # ---------------------------------------------------------------- reading the scan
@@ -162,7 +192,31 @@ class Follower:
         self.sent = (0.0, 0.0)    # (forward, turn) it last told the rover, before turn_sign
         self.nearest_ahead = math.inf
         self.nearest_in_view = None   # (distance, angle) of the closest reading, for the status line
-        self.event = None             # 'locked' / 'lost' happened in the last update, for logging
+        self.event = None             # 'locked' / 'lost' / 'switched' happened in the last update, for logging
+        self.astronaut = None         # (x, y, time received): Orion's position, x forward y left, rover front
+        self.mode = None              # last /astronaut/mode (astronaut mode only follows in 'FOLLOW')
+
+    def set_astronaut(self, x, y, now):
+        """Orion's latest position, already in the same coordinates as the blobs (see front_points)."""
+        self.astronaut = (x, y, now)
+
+    def set_mode(self, mode):
+        self.mode = mode
+        if mode != 'FOLLOW':
+            self.target = None        # a new FOLLOW needs a fresh position from Orion
+
+    def astronaut_blob(self, cands, now):
+        """The person-sized blob Orion's fresh position points at, or None."""
+        s = self.s
+        if s.target_source != 'astronaut' or self.astronaut is None:
+            return None
+        ax, ay, t = self.astronaut
+        if now - t > s.astronaut_max_age:
+            return None
+        best = min(cands, key=lambda b: math.hypot(b.x - ax, b.y - ay), default=None)
+        if best is None or math.hypot(best.x - ax, best.y - ay) > s.astronaut_match_distance:
+            return None
+        return best
 
     def update(self, ranges, angle_min, angle_increment, now):
         s = self.s
@@ -185,12 +239,24 @@ class Follower:
             th = -w * dt
             self.target = (x * math.cos(th) - y * math.sin(th), x * math.sin(th) + y * math.cos(th))
 
+        astro = self.astronaut_blob(cands, now)     # None unless target_source is 'astronaut'
+
         if self.target is None:
+            if s.target_source == 'astronaut':
+                if astro is not None and self.mode == 'FOLLOW':
+                    self.target, self.last_seen, self.event = (astro.x, astro.y), now, 'locked'
+                return
             starts = [b for b in cands
                       if abs(b.angle) <= s.start_half_angle and b.distance <= s.start_max_distance]
             if starts:
                 b = min(starts, key=lambda b: b.distance)
                 self.target, self.last_seen, self.event = (b.x, b.y), now, 'locked'
+            return
+
+        # Orion points at another blob than the one it follows: the camera decides who the astronaut is
+        if astro is not None and math.hypot(astro.x - self.target[0],
+                                            astro.y - self.target[1]) > s.astronaut_match_distance:
+            self.target, self.last_seen, self.event = (astro.x, astro.y), now, 'switched'
             return
 
         # How far you could have walked since it last saw you (more if it missed you in a turn or two)
@@ -210,6 +276,8 @@ class Follower:
         s = self.s
         if self.last_scan is None or now - self.last_scan > s.scan_timeout:
             return 0.0, 0.0, 'no lidar data'
+        if s.target_source == 'astronaut' and self.mode != 'FOLLOW':
+            return 0.0, 0.0, 'waiting for FOLLOW'
         if self.target is None:
             return 0.0, 0.0, 'searching'
         if now - self.last_seen > self.lost_after():
@@ -243,6 +311,16 @@ class LidarFollow(Node):
         self.frame_id = 'laser'
         self.status_time = 0.0
 
+        if self.s.target_source == 'astronaut':
+            self.tf_buffer = tf2_ros.Buffer()
+            self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+            self.create_subscription(PointStamped, self.s.astronaut_topic, self.on_astronaut, 10)
+            # Latched, so the current mode arrives even though it was published before we started
+            latched = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST,
+                                 reliability=ReliabilityPolicy.RELIABLE,
+                                 durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.create_subscription(String, self.s.mode_topic, self.on_mode, latched)
+
         self.cmd_pub = self.create_publisher(Twist, self.s.cmd_vel_topic, 10)
         self.target_pub = self.create_publisher(PointStamped, self.s.target_topic, 10)
         # Best effort accepts both kinds of publisher (the Sweep driver is reliable)
@@ -253,14 +331,35 @@ class LidarFollow(Node):
         self.get_logger().info(
             f'Lidar follow: keep {s.follow_distance:.1f} m away, up to {s.max_linear_speed} m/s and '
             f'{s.max_turn_speed} rad/s, turn_sign {s.turn_sign}, looking +-{s.view_half_angle_deg:.0f} deg '
-            f'from {s.min_range} to {s.max_range} m' + ('  | DRY RUN: not driving' if s.dry_run else ''))
-        self.get_logger().info(
-            f'Stand {s.start_max_distance:.0f} m or closer, straight in front of the rover, to start. '
-            'Ctrl+C to stop.')
+            f'from {s.min_range} to {s.max_range} m, person chosen by the {s.target_source}'
+            + ('  | DRY RUN: not driving' if s.dry_run else ''))
+        if s.target_source == 'astronaut':
+            self.get_logger().info(f'Waiting for {s.mode_topic} to say FOLLOW and for a position on '
+                                   f'{s.astronaut_topic}. Ctrl+C to stop.')
+        else:
+            self.get_logger().info(
+                f'Stand {s.start_max_distance:.0f} m or closer, straight in front of the rover, to start. '
+                'Ctrl+C to stop.')
 
     @staticmethod
     def now():
         return time.monotonic()
+
+    def on_mode(self, msg):
+        if msg.data != self.brain.mode:
+            self.get_logger().info(f'Mode: {msg.data}')
+        self.brain.set_mode(msg.data)
+
+    def on_astronaut(self, msg):
+        try:
+            tf = self.tf_buffer.lookup_transform(self.frame_id, msg.header.frame_id, Time())   # latest, no waiting
+        except tf2_ros.TransformException as e:
+            self.get_logger().warn(f'Ignoring the astronaut position: no TF from {msg.header.frame_id} '
+                                   f'to {self.frame_id} ({e})', throttle_duration_sec=2.0)
+            return
+        p = do_transform_point(msg, tf).point
+        c, sn = math.cos(self.s.lidar_yaw), math.sin(self.s.lidar_yaw)   # as front_points adds lidar_yaw
+        self.brain.set_astronaut(p.x * c - p.y * sn, p.x * sn + p.y * c, self.now())
 
     def on_scan(self, msg):
         self.frame_id = msg.header.frame_id or self.frame_id
@@ -270,8 +369,15 @@ class LidarFollow(Node):
             x, y = b.target
             self.get_logger().info(f'Locked on: {math.hypot(x, y):.2f} m away, '
                                    f'{self.side(math.atan2(y, x))}')
+        elif b.event == 'switched':
+            x, y = b.target
+            self.get_logger().info(f'Switched to the person Orion points at: {math.hypot(x, y):.2f} m away, '
+                                   f'{self.side(math.atan2(y, x))}')
         elif b.event == 'lost':
-            self.get_logger().warn('Lost you: stopped. Step back in front of the rover to start again.')
+            if self.s.target_source == 'astronaut':
+                self.get_logger().warn('Lost you: stopped. Waiting for Orion to point at someone again.')
+            else:
+                self.get_logger().warn('Lost you: stopped. Step back in front of the rover to start again.')
         if b.target is not None:
             x, y = b.target
             d, a = math.hypot(x, y), math.atan2(y, x) - self.s.lidar_yaw   # back to the lidar's own angles
@@ -307,12 +413,17 @@ class LidarFollow(Node):
         dry = ' (dry run: not driving)' if s.dry_run else ''
         if reason == 'no lidar data':
             self.get_logger().warn(f'No lidar data on {s.scan_topic}: stopped')
+        elif reason == 'waiting for FOLLOW':
+            self.get_logger().info(f'Waiting for {s.mode_topic} to say FOLLOW (it says {b.mode or "nothing yet"})')
         elif reason in ('searching', 'lost'):
             near = 'nothing'
             if b.nearest_in_view is not None:
                 near = f'{b.nearest_in_view[0]:.2f} m, {self.side(b.nearest_in_view[1])}'
-            self.get_logger().info(f'Searching: stand within {s.start_max_distance:.0f} m straight in front. '
-                                   f'Nearest thing it can see: {near}')
+            if s.target_source == 'astronaut':
+                where = f'Searching: waiting for Orion to point at a person-sized thing on {s.astronaut_topic}. '
+            else:
+                where = f'Searching: stand within {s.start_max_distance:.0f} m straight in front. '
+            self.get_logger().info(f'{where}Nearest thing it can see: {near}')
         else:
             x, y = b.target
             what = f'forward {fwd:.2f} m/s'

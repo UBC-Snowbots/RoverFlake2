@@ -1,6 +1,6 @@
 # learn_drive: autonomy development package (Tim)
 
-Status as of **2026-11-24**. Branch: `tim/autonav-dev`.
+Status as of **2026-11-29**. Branch: `tim/autonav-dev`.
 
 This package holds everything built so far for autonomous driving: a Nav2 setup for our rover that runs in a fake world on a laptop, a driver for the Scanse Sweep lidar, an IMU demo, and a script that drives a square on its own (tested on the real mini rover). It also documents how to bring up the mini rover's drive and what was learned testing it.
 
@@ -453,8 +453,45 @@ Main settings (all `-p name:=value`):
 | `lost_timeout` | 1.0 | Seconds without seeing you before stopping |
 | `stop_distance` | 0.7 | Something this close ahead: no forward driving |
 | `cmd_vel_topic` / `scan_topic` | `/cmd_vel` / `/scan` | Topic names |
+| `target_source` | lidar | `astronaut`: Orion picks the person (see below) |
 
 The Sweep has been losing its readings after a few minutes of running, so keep runs short.
+
+#### With Orion choosing the person
+
+By default the lidar picks you: the closest person-sized blob in front. With `-p target_source:=astronaut`, Orion's camera picks the person and the lidar only tracks them. Use this for the Follow task, where the astronaut may not be the closest thing.
+
+```bash
+python3 ~/RoverFlake2/src/learn_drive/scripts/lidar_follow.py --ros-args -p target_source:=astronaut
+```
+
+It listens to two topics:
+
+- `/astronaut/mode` (`std_msgs/String`: `IDLE`, `FOLLOW`, `STAY`, `COME`, `FETCH` or `GIVE`). It only drives in `FOLLOW`. In any other mode it stops and forgets who it was following, so a new `FOLLOW` starts fresh. It says "waiting for FOLLOW" until then. The mission node publishes it latched (transient local), so the current mode arrives even if this script starts later.
+- `/astronaut/position` (`geometry_msgs/PointStamped` in `camera_link`, up to 15 per second, only while Orion has the astronaut). A position older than 0.5 s is not used.
+
+What it does with them:
+
+1. In `FOLLOW`, with a fresh position, it locks onto the person-sized blob closest to that position, but only if the blob is within 0.7 m of it (`astronaut_match_distance`). Otherwise it stays unlocked, even if someone is standing right in front of it. The "closest blob within 3 m" rule isn't used.
+2. After that the lidar tracks the blob the same way as above. If a fresh position matches a different blob (more than 0.7 m from the one it follows), it switches to that one and logs "Switched". The camera decides who the astronaut is.
+3. If it loses the person, it does the same as above (1 s, stops and unlocks), but it only locks on again when Orion's position matches a blob.
+
+Positions are turned into the scan's frame with TF, using the latest transform. So `camera_link` and the scan frame (`laser` in the simulation) must be in one TF tree. The `orion_follow` launch publishes the camera mount. If the transform is missing, it prints a warning every 2 s and ignores the position. It doesn't correct for the rover's own movement between the camera image and the scan, which is why old positions are dropped.
+
+To test without the camera, use the simulation with a person (terminal 1 as in "In the laptop simulation"). Terminal 2 runs the script with `-p target_source:=astronaut`. It says "waiting for FOLLOW". Terminal 3:
+
+```bash
+ros2 topic pub --once --qos-durability transient_local /astronaut/mode std_msgs/msg/String "data: FOLLOW"
+```
+
+Terminal 4 (it keeps publishing until you press Ctrl+C):
+
+```bash
+ros2 topic pub -r 10 /astronaut/position geometry_msgs/msg/PointStamped \
+  "{header: {frame_id: laser}, point: {x: 2.0, y: 0.0}}"
+```
+
+It locks onto the person 2 m ahead, because the position points there. If you stop the position publisher, it keeps following the blob while it is locked, but once it loses the person it won't lock on again. Publish `data: STAY` and it stops. `laser` is the scan frame the simulation's `fake_lidar` uses. On the rover, use the frame your lidar driver publishes.
 
 ---
 
@@ -642,15 +679,18 @@ It only talks to ROS topics, so the same file runs in SimFlake and on the real r
 
 ## 8. Next steps and the interface with Pranav (#243)
 
-### Proposed handoff (to be agreed)
+### Handoff (agreed 2026-11-29)
 
 Pranav's node publishes where the astronaut is, every time the camera sees them:
 
 - **Topic:** `/astronaut/position`
 - **Type:** `geometry_msgs/PointStamped`
 - **Frame:** the camera's frame (`camera_link`), in metres with x forward and y left. Not pixels, and not the camera's optical axes (where z is forward).
-- **Rate:** 5–10 per second.
-- **When the astronaut is lost:** stop publishing. The driving side stops the rover if nothing arrives for 2 s.
+- **Time:** `header.stamp` is the time the image was taken.
+- **Rate:** up to 15 per second.
+- **When the astronaut is lost:** stop publishing. Silence means lost. The driving side stops the rover if nothing arrives for 2 s.
+
+The mission node also publishes the mode on `/astronaut/mode` (`std_msgs/String`: `IDLE`, `FOLLOW`, `STAY`, `COME`, `FETCH` or `GIVE`), latched (transient local, reliable, depth 1) so a late subscriber still gets the current mode.
 
 The driving side converts each position into the ground frame using TF (camera mount → rover → `odom`) and keeps the Nav2 goal 2 m short of it. That covers the task's "stop within 3 m" rule with margin.
 
@@ -663,7 +703,7 @@ ros2 topic pub -r 5 /astronaut/position geometry_msgs/msg/PointStamped \
 
 ### Driving-side plan
 
-1. **Follow node.** `lidar_follow.py` (4.7) already does the driving part of following, with the person found by the lidar. Its driving logic only needs "person at this distance and angle", so Pranav's `/astronaut/position` can replace the lidar blob as the input. For following around obstacles, the next version would feed the position to Nav2 instead. Options: Nav2's `follow_point` behavior tree, which replans toward a moving goal about once a second and cuts a set distance (2 m) off the end of the path; or Nav2's Following Server, which has a `desired_distance` setting and searches if it loses the target.
+1. **Follow node.** `lidar_follow.py` (4.7) does the driving part of following. It now has an astronaut mode (`-p target_source:=astronaut`): Pranav's `/astronaut/position` picks which lidar blob is the person, and the lidar tracks that blob. For following around obstacles, the next version would feed the position to Nav2 instead. Options: Nav2's `follow_point` behavior tree, which replans toward a moving goal about once a second and cuts a set distance (2 m) off the end of the path; or Nav2's Following Server, which has a `desired_distance` setting and searches if it loses the target.
 2. **COME:** a single Nav2 goal at the astronaut's last position, 2 m short.
 3. **STAY:** cancel the Nav2 goal so nothing publishes `/cmd_vel`. The translator and firmware stop the motors within 0.5 s.
 4. **Mini rover odometry:** a node publishing `/odom` and the TF `odom → base_link`, from calibrated speed plus the IMU heading, until the rover has encoders.
