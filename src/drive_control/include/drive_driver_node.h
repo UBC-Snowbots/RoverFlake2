@@ -95,6 +95,8 @@ class DriveDriverNode : public MoteusNode {
         rclcpp::TimerBase::SharedPtr feedback_timer_;
 
         rclcpp::Time last_cycle_time_;
+        rclcpp::Time last_cmd_time_;
+
         // The most recent velocity command per motor, in output-shaft rev/s,
         // clamped to the max velocity
         double target_velocities_revs_[NUM_MOTORS] = {0.0};

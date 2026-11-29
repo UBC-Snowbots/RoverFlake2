@@ -54,6 +54,7 @@ DriveDriverNode::DriveDriverNode() : MoteusNode("motor_control_node", "drive", g
         "right_wheel_speeds", rclcpp::QoS(10), std::bind(&DriveDriverNode::rightWheelCallback, this, std::placeholders::_1));
     
     last_cycle_time_ = this->now();
+    last_cmd_time_ = this->now();
 }
 
 void DriveDriverNode::prepareCommands() {
@@ -112,11 +113,13 @@ void DriveDriverNode::setVelocity(const std::vector<int>& selected_motors, float
 
 void DriveDriverNode::leftWheelCallback(const std::shared_ptr<std_msgs::msg::Float64MultiArray> msg) {
     float left_velocity = msg->data.empty() ? 0.0f : msg->data[0];  // Extract velocity safely
+    last_cmd_time_ = this->now();
     setVelocity({0, 1, 2}, left_velocity);
 }
 
 void DriveDriverNode::rightWheelCallback(const std::shared_ptr<std_msgs::msg::Float64MultiArray> msg) {
     float right_velocity = msg->data.empty() ? 0.0f : msg->data[0];
+    last_cmd_time_ = this->now();
     setVelocity({3, 4, 5}, right_velocity);
 }
 
