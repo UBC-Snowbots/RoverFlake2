@@ -1,0 +1,144 @@
+<?xml version="1.0"?>
+<!--
+  Draft camera mount for the Follow! task. Edit as we measure.
+  See CAMERA_MOUNT.md (UBC-Snowbots/LearnFlake2, orion/docs/) for the measuring procedure and the table of values to fill in.
+
+  What this file does
+    Attaches the frame `camera_link` to a parent link on the rover, plus the colour camera's
+    optical frame, so TF can turn Orion's astronaut position (in camera_link) into the
+    rover frame and then `odom`.
+
+  Every number below marked "guess, not measured" comes from the rover models in RoverFlake2.
+  Nobody has measured the real mount yet. Replace the guesses with tape-measure and inclinometer
+  values and update the table in CAMERA_MOUNT.md. The defaults are the basic mount: front
+  RealSense D415 on top of the mini rover body, centred, level (all angles 0), facing forward.
+  Level is what was asked for. The section "What a level camera sees" in CAMERA_MOUNT.md explains
+  why a slight upward pitch would see the astronaut's shoulders at 2 m (use a negative
+  pitch_down_deg for that).
+
+  Frames (names match the realsense2_camera node, with camera_name = camera)
+    camera_link                    The D415 depth origin = the LEFT infrared imager (datasheet
+                                   section 4.8.1). x forward, y left, z up (REP 103). Orion
+                                   publishes /astronaut/position in this frame.
+    camera_color_frame             The colour imager. Same axes as camera_link, shifted left.
+    camera_color_optical_frame     The colour imager in image axes: z forward, x right, y down.
+                                   Pixels and camera intrinsics live in this frame.
+
+  Do not run this together with the realsense2_camera node. That node publishes the same
+  camera_color_frame and camera_color_optical_frame, with calibrated values, and TF would see two
+  parents. (RoverFlake2 main uses v4l2_camera for the cameras, which publishes no TF, so
+  this file is the only source of the camera frames there.)
+
+  Use it
+    <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover_with_camera">
+      <xacro:include filename="camera_mount.urdf.xacro"/>
+      <xacro:orion_camera_mount parent="base_link"/>
+    </robot>
+  The parent link has to exist in the robot you include this into (mini_rover.urdf and the
+  full-rover URDF both have base_link). To use it with the mini rover URDF, which is plain URDF,
+  put this file's include and the macro call in a small wrapper xacro that also includes that URDF.
+  Merging the macro call into the rover URDF itself is a decision for whoever owns rover_description.
+
+  Testing without editing any URDF: CAMERA_MOUNT.md has the equivalent three
+  static_transform_publisher commands (Jazzy syntax). XML comments cannot contain two hyphens in a
+  row, so they are not repeated here.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!--
+    Parameters of orion_camera_mount. Distances in metres, angles in DEGREES (easier to read off
+    a phone inclinometer than radians). All measured from the parent link's origin to the camera's
+    depth origin (the left infrared imager: standing in front of the camera and looking at its lenses,
+    it is the big lens right next to the small colour lens; CAMERA_MOUNT.md has the details).
+    Directions are ROS REP 103 in the PARENT link's axes: x forward, y left, z up.
+
+    parent         The link the camera is bolted to. Draft value: base_link. Use base_footprint if the
+                   robot's root is the ground-centred frame (the Leo model in Tim's simulation
+                   uses base_footprint); then z has to be measured from the ground instead.
+    x              Metres forward of the parent origin to the camera's left imager. Negative = behind.
+                   Measure with the tape along the rover's length.
+                   Guess, not measured. 0.20 (mini rover: the body spans x = -0.200 to +0.275 in
+                   base_link and the lidar is at x = 0.253, so 0.20 puts the camera on the centre line
+                   at the front of the body top, 5 cm behind the lidar so it does not look through it).
+                   Full rover guess: x = -0.30 (its base_link origin is at the front edge, the body
+                   spans x = -0.6 to 0), z = 0.60.
+    y              Metres LEFT of the parent origin (positive = left, as seen from behind the rover
+                   looking forward). The left imager is 20 mm left of the 1/4-20 tripod hole (D415).
+                   Guess, not measured. 0.0 (centred).
+    z              Metres UP from the parent origin to the left imager's centre.
+                   Guess, not measured. 0.14 (mini rover: the body top is 0.090 above
+                   base_link and the lidar head top is at 0.082, so this is a camera on a bracket
+                   about 4 cm above the body top, high enough to look over the lidar. How high
+                   base_link is above the ground is not known, see CAMERA_MOUNT.md.)
+    roll_deg       Rotation about x (forward). Positive = the camera's right side down, left side up.
+                   Should be near 0 on a level mount.
+                   Guess, not measured. 0.
+    pitch_down_deg Tilt about y. POSITIVE = camera pitched DOWN (nose down), as in REP 103 and a
+                   URDF rpy pitch. Measure with a phone inclinometer on the camera's flat top or
+                   bottom face, with the rover on flat ground.
+                   Guess, not measured. 0 (level).
+    yaw_left_deg   Rotation about z (up). POSITIVE = camera points LEFT of the rover's forward
+                   direction. A camera facing straight ahead is 0.
+                   Guess, not measured. 0.
+    color_offset_y Metres from the left imager to the colour imager, along +y (left). Intel RealSense
+                   D400 datasheet rev 017, Figure 4-7 and Figure 10-9: the colour sensor is 15 mm to the
+                   left of the left imager, in the same plane. The realsense2_description URDF uses
+                   0.015 too. You don't measure this one, leave it at 0.015.
+  -->
+  <xacro:macro name="orion_camera_mount"
+               params="parent:=base_link
+                       x:=0.20 y:=0.0 z:=0.14
+                       roll_deg:=0.0 pitch_down_deg:=0.0 yaw_left_deg:=0.0
+                       color_offset_y:=0.015">
+
+    <!-- parent -> camera_link: the measured mount. URDF rpy order is roll (x), pitch (y), yaw (z). -->
+    <joint name="camera_link_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="camera_link"/>
+      <origin xyz="${x} ${y} ${z}"
+              rpy="${radians(roll_deg)} ${radians(pitch_down_deg)} ${radians(yaw_left_deg)}"/>
+    </joint>
+
+    <!--
+      camera_link has no mass; the box is only so RViz shows where the camera is.
+      Body size from the D415 datasheet (Table 3-51): 99 mm wide, 23 mm tall, 20 mm front to back.
+      The left imager is 20 mm left of the body centre (Table 4-20). Depth zero is 1.1 mm behind the
+      front glass (Table 4-17), so the front plate is about 1.1 mm in front of camera_link and the
+      body centre about 8.9 mm behind it.
+    -->
+    <link name="camera_link">
+      <visual>
+        <origin xyz="-0.0089 -0.020 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.020 0.099 0.023"/>
+        </geometry>
+        <material name="camera_mount_grey">
+          <color rgba="0.35 0.35 0.35 1"/>
+        </material>
+      </visual>
+    </link>
+
+    <!-- camera_link -> camera_color_frame: colour imager, 15 mm left (+y), nothing else. -->
+    <joint name="camera_color_joint" type="fixed">
+      <parent link="camera_link"/>
+      <child link="camera_color_frame"/>
+      <origin xyz="0 ${color_offset_y} 0" rpy="0 0 0"/>
+    </joint>
+    <link name="camera_color_frame"/>
+
+    <!--
+      camera_color_frame -> camera_color_optical_frame: the standard optical rotation, the same
+      one the realsense2_camera node and realsense2_description use: rpy = (-pi/2, 0, -pi/2).
+      Result: optical z = frame x (forward), optical x = frame -y (right), optical y = frame -z (down).
+      Fixed by convention. Do not edit.
+    -->
+    <joint name="camera_color_optical_joint" type="fixed">
+      <parent link="camera_color_frame"/>
+      <child link="camera_color_optical_frame"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <link name="camera_color_optical_frame"/>
+
+  </xacro:macro>
+
+</robot>

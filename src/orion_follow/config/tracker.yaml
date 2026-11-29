@@ -1,0 +1,98 @@
+# tracker_node parameters. Every key under ros__parameters except `mount` is a ROS parameter of
+# tracker_node with the same name (TrackerParams in tracker_logic.py, RangeParams in
+# range_fusion.py). Values must be written as floats where the default is a float.
+#
+# Run:  ros2 run orion_follow tracker_node --ros-args --params-file config/tracker.yaml
+tracker_node:
+  ros__parameters:
+    # ---- topics. Empty string disables an optional input.
+    tracks_topic: /orion/tracks
+    lock_topic: /astronaut/lock
+    mode_topic: /astronaut/mode
+    position_topic: /astronaut/position
+    status_topic: /astronaut/follow_status
+    scan_topic: /scan                # lidar; needs TF camera_link <- laser. "" = monocular only
+    depth_topic: ""                  # aligned-to-colour depth, 16UC1 mm or 32FC1 m. "" = off
+    camera_info_topic: ""            # colour CameraInfo. "" = use hfov_deg / vfov_deg below
+    camera_frame: camera_link
+    status_rate_hz: 10.0
+
+    # ---- camera mount: where the camera sits on the rover.
+    # Draft, a guess that nobody has measured. The tracker does not read this section: the launch
+    # file publishes base_link -> camera_link from it. The names match the macro arguments of
+    # urdf/camera_mount.urdf.xacro. Level (all angles 0), facing forward, on top of the mini
+    # rover body at the front, a little behind and above the lidar (see CAMERA_MOUNT.md in
+    # UBC-Snowbots/LearnFlake2 orion/docs).
+    mount:
+      parent_frame: base_link
+      x: 0.20                        # m, forward of base_link
+      y: 0.0                         # m, left of base_link
+      z: 0.14                        # m, above base_link
+      roll_deg: 0.0                  # right side down is positive
+      pitch_down_deg: 0.0            # camera pointing down is positive
+      yaw_left_deg: 0.0              # camera pointing left is positive
+      color_offset_y: 0.015          # m, colour imager left of camera_link (datasheet)
+
+    # ---- tracker state machine and filter (TrackerParams)
+    fresh_s: 0.3                     # position only while the newest measurement is younger than this
+    coast_s: 1.0                     # target missing up to here is COASTING, then SEARCHING
+    lost_s: 3.0                      # missing longer than this is LOST (waits for a new lock)
+    search_timeout_s: 10.0           # a lock that never finds its target becomes LOST
+    max_rate_hz: 15.0                # at most this many /astronaut/position per second
+    accel_sigma: 1.5                 # m/s^2, process noise (the rover's own motion included)
+    bearing_sigma_px: 2.0            # pixel noise of the torso point
+    gate_chi2: 9.21                  # 99 % chi-square, 2 degrees of freedom
+    reinit_after_rejects: 3          # consecutive gate failures before the filter restarts
+    reassoc_gate_m: 0.8              # re-association radius around the predicted position
+    reassoc_speed_mps: 1.0           # radius growth per second of missing time
+    hfov_deg: 69.4                   # D415 colour, datasheet Table 3-18
+    vfov_deg: 42.5
+    color_offset_y: 0.015
+    scan_max_skew_s: 0.4
+    depth_max_skew_s: 0.15
+    lidar_motion_sigma_mps: 0.5
+
+    # ---- range sources and fusion (RangeParams)
+    range_min_m: 0.3
+    range_max_m: 15.0
+    max_sigma_m: 2.0
+    agree_sigmas: 3.0
+    keypoint_conf_min: 0.3
+    # monocular
+    torso_length_m: 0.5              # shoulder-joint to hip-joint prior, overridden after lock calibration
+    torso_sigma_rel: 0.08
+    torso_sigma_rel_calibrated: 0.03
+    height_m: 1.75
+    height_sigma_rel: 0.05
+    keypoint_sigma_px: 2.0
+    box_sigma_px: 4.0
+    mono_min_torso_px: 12.0
+    mono_min_height_px: 40.0
+    mono_min_box_aspect: 1.8
+    calib_samples: 10
+    calib_max_sigma_m: 0.1
+    calib_min_torso_px: 25.0
+    calib_torso_min_m: 0.3
+    calib_torso_max_m: 0.8
+    # lidar
+    lidar_sigma_m: 0.05
+    lidar_far_m: 8.0
+    lidar_far_sigma_m: 0.15
+    lidar_min_points: 2
+    lidar_cluster_gap_m: 0.25
+    lidar_max_cluster_m: 0.8
+    lidar_min_half_width_m: 0.15
+    lidar_parallax_m: 0.1
+    lidar_bearing_margin_deg: 1.5
+    lidar_prior_window_m: 0.75
+    lidar_prior_window_rel: 0.2
+    lidar_surface_offset_m: 0.07     # guess, not measured
+    # depth (D415)
+    depth_baseline_m: 0.055
+    depth_subpixel: 0.08
+    depth_min_valid_fraction: 0.3
+    depth_outlier_m: 0.5
+    depth_sigma_min_m: 0.03
+    depth_polygon_shrink: 0.7
+    depth_min_m: 0.2
+    depth_min_pixels: 12

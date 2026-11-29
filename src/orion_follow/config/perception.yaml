@@ -1,0 +1,24 @@
+# perception_node parameters. Passed by launch/follow.launch.py; image_topic and device are overridden by its launch arguments.
+perception_node:
+  ros__parameters:
+    image_topic: /realsense415/image_raw_decoded   # front RealSense D415 (HMI camera_map: realsense415 = Front)
+    tracks_topic: /orion/tracks
+    command_topic: /orion/command
+    image_reliable: false          # best effort, depth 1: also receives from reliable publishers
+
+    # Models. Empty = look in $ORION_POSE_MODEL / $ORION_CLASSIFIER_MODEL, then <$ORION_MODELS_DIR or <Orion checkout>/models>/
+    # yolo11n_pose_640 and attention_gcn_w48_s0. A parameter may name a model file or its artifact directory.
+    pose_model: ""
+    classifier_model: ""
+    classifier_manifest: ""        # empty = model_manifest.json next to the classifier
+
+    device: cpu                    # cpu or cuda
+    torch_threads: 4
+
+    # Gesture trigger. A negative threshold means "use source.validation_threshold from the classifier manifest" (0.062).
+    threshold: -1.0
+    trigger_k: 6                   # frames above the threshold ...
+    trigger_m: 8                   # ... among the last this many scored frames
+
+    max_rate_hz: 0.0               # 0 = process every frame the model can keep up with
+    stats_period_s: 10.0           # how often the processing rate is logged

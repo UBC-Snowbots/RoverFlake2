@@ -1,0 +1,36 @@
+# Parameters for mission_node. Load with --ros-args --params-file or from follow.launch.py.
+# Topic names default to the contract in orion_follow/contract.py; change them only for tests.
+mission_node:
+  ros__parameters:
+    orion_command_topic: /orion/command
+    astronaut_command_topic: /astronaut/command
+    mode_topic: /astronaut/mode
+    lock_topic: /astronaut/lock
+    position_topic: /astronaut/position
+    status_topic: /astronaut/follow_status
+    come_goal_topic: /astronaut/come_goal
+    handoff_topic: /arm/handoff_request
+
+    # Ignore an identical command (same command and track_id) repeated within this many seconds
+    # of the last one that was acted on.
+    debounce_s: 1.0
+
+    # A position received longer ago than this is not "current": COME is rejected and FETCH/GIVE send
+    # a null astronaut_pose. The tracker publishes at up to 15 Hz while it has a fresh target.
+    pose_fresh_s: 0.5
+
+    # A follow_status older than this counts as no status (the tracker publishes at 10 Hz).
+    status_stale_s: 2.0
+
+    # FOLLOW with no fresh position and a tracker state other than TRACKING/COASTING for this long
+    # releases the lock and falls back to STAY. Tim's side already stops after 2 s of silence.
+    lost_hold_s: 8.0
+
+    # COME ends (back to STAY) when the tracker reports TRACKING with range_m <= come_arrive_m,
+    # or come_timeout_s after the come goal was published, whichever comes first. The driving side
+    # stops 2 m short of the astronaut, so the camera-to-astronaut range closes to about 2 m.
+    come_arrive_m: 2.5
+    come_timeout_s: 30.0
+
+    # Rate of the timer that applies the COME timeout and the lost-target fallback.
+    tick_hz: 10.0
