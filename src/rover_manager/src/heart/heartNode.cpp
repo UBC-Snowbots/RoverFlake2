@@ -86,28 +86,36 @@ void HeartNode::runSubSystem(SubSystem& subsys){
 
 void HeartNode::killSubSystem(SubSystem& subsys){
     if(subsys.online){
-        killProcessGroup(subsys.gpid);
+        // Ask nicely first. If it's still alive after the grace period, checkForExitedSubsystems() sends SIGTERM
+        if(killProcessGroup(subsys.gpid, SIGINT)){
+            pending_kills[subsys.gpid] = std::chrono::steady_clock::now() + kill_grace_period;
+        }
         subsys.online = false;
     }else{
         RCLCPP_ERROR(this->get_logger(), "Subsystem %s is already offline", subsys.name.c_str());
     }
 }
 
-void HeartNode::killProcessGroup(pid_t pgid) {
-    RCLCPP_INFO(this->get_logger(), "Killing process group: %d", pgid);
+bool HeartNode::killProcessGroup(pid_t pgid, int sig) {
+    RCLCPP_INFO(this->get_logger(), "Killing process group %d with %s", pgid, sigabbrev_np(sig));
 
     pid_t my_pgid = getpgrp();
-    if(pgid == my_pgid || pgid == 0){
+    if(pgid == my_pgid || pgid <= 0){
         RCLCPP_ERROR(this->get_logger(), "Holdup, halted attempt to kill my own proccess group. %d",my_pgid);
-        return;
+        return false;
     }
     
-    // Send SIGINT to the entire process group, each child will get the signal
-    if (killpg(pgid, SIGINT) < 0) {
-        RCLCPP_ERROR(this->get_logger(), "Error sending SIGINT to process group %d: %s", 
-                    pgid, strerror(errno));
+    // Send the signal to the entire process group, each child will get it
+    if (killpg(pgid, sig) < 0) {
+        RCLCPP_ERROR(this->get_logger(), "Error sending %s to process group %d: %s", 
+                    sigabbrev_np(sig), pgid, strerror(errno));
+        return false;
     }
-    //! Should increase sig to sigterm and whatnot
+    return true;
+}
+
+bool HeartNode::processGroupExists(pid_t pgid) {
+    return !(killpg(pgid, 0) < 0 && errno == ESRCH); // signal 0 = existence check, nothing is sent
 }
 
 
@@ -130,11 +138,62 @@ void HeartNode::heartRequestCallback(const rover_msgs::msg::HeartRequest::Shared
         // RCLCPP_INFO(this->get_logger(), "Subsystem %s KILLED", request->subsystem_name.c_str());
         break;
     }
+    heartbeat(); // send feedback right away so HMIs don't wait a full beat to update
 }
 
 
 
+// Called every heartbeat. Never blocks (WNOHANG).
+void HeartNode::checkForExitedSubsystems(){
+    // waitpid is how we find out a child died, and it also reaps it so it doesn't sit around as a zombie
+    int status = 0;
+    pid_t done;
+    while((done = waitpid(-1, &status, WNOHANG)) > 0){
+        for(auto &pair : subsystems){
+            SubSystem &subsys = pair.second;
+            if(subsys.pid == done && subsys.online){
+                subsys.online = false;
+                RCLCPP_WARN(this->get_logger(), "Subsystem %s (PID %d) exited on its own (status %d)",
+                            subsys.name.c_str(), done, status);
+            }
+        }
+    }
+
+    // Escalate kills that SIGINT didn't finish within the grace period
+    auto now = std::chrono::steady_clock::now();
+    for(auto it = pending_kills.begin(); it != pending_kills.end();){
+        pid_t pgid = it->first;
+        if(!processGroupExists(pgid)){
+            it = pending_kills.erase(it);
+        }else if(now >= it->second){
+            RCLCPP_WARN(this->get_logger(), "Process group %d ignored SIGINT", pgid);
+            killProcessGroup(pgid, SIGTERM);
+            it = pending_kills.erase(it);
+        }else{
+            ++it;
+        }
+    }
+}
+
+HeartNode::~HeartNode(){
+    if(!kill_subsystems_on_exit){
+        return;
+    }
+    for(auto &pair : subsystems){
+        if(pair.second.online){
+            killSubSystem(pair.second);
+        }
+    }
+    // The heartbeat timer is dead by now, so drive the SIGINT -> SIGTERM escalation here.
+    // Ends within kill_grace_period: every pending group is either gone or gets SIGTERM.
+    while(!pending_kills.empty()){
+        std::this_thread::sleep_for(shutdown_poll_period);
+        checkForExitedSubsystems();
+    }
+}
+
 void HeartNode::heartbeat(){
+    checkForExitedSubsystems();
     rover_msgs::msg::HeartRequest msg;
     msg.header = rover_utils::createHeader(); 
     for(const auto &pair : subsystems){

@@ -4,6 +4,11 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rover_utils/include/roverCommon.h>
 #include <rover_msgs/msg/heart_request.hpp>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include <chrono>
+#include <thread>
 using namespace ConsoleFormat;
 class HeartNode : public rclcpp::Node
 {
@@ -22,6 +27,10 @@ public:
     this->get_parameter("request_topic", topic_param);
     this->get_parameter("heart_feedback_topic", feedback_topic_param);
     this->get_parameter("heartbeat_rate", heartbeat_rate_param);
+    // Kill every running subsystem when this heart shuts down (default on). Needed because setsid()
+    // puts subsystems in their own group, so a launch file's SIGINT never reaches them and they'd be orphaned.
+    // Set false to leave subsystems running after the heart exits.
+    this->get_parameter_or("kill_subsystems_on_exit", kill_subsystems_on_exit, true);
 
     // std::string request_topic = my_name + "/request";
     my_host_id = my_name;
@@ -66,14 +75,15 @@ public:
 
     // runSubSystem(subsystems_vector[0]);
     }
+    ~HeartNode();
 private: 
 struct SubSystem{
     std::string name;
     std::string exec_command;
     int index = -1;
-    pid_t pid;
-    pid_t gpid;
-    pid_t sid;
+    pid_t pid = -1;
+    pid_t gpid = -1;
+    pid_t sid = -1;
     bool online = false;
 };
 std::map<std::string, rclcpp::Parameter> params;
@@ -82,15 +92,24 @@ std::unordered_map<std::string, SubSystem> subsystems;
 // std::unordered_map<std::string, std::SubSystem>;
 
 std::string my_host_id;
+bool kill_subsystems_on_exit = true;
 
 std::vector<SubSystem> subsystems_vector;
 
 void runSubSystem(SubSystem& subsys);
 void killSubSystem(SubSystem& subsys);
 void heartbeat();
+void checkForExitedSubsystems(); // mark subsystems that exited on their own (crash, missing hardware, etc) offline. Non-blocking
 
 // void runChildNode(std::string pkg, std::string node_or_launch_file, std::string subsytem_name, int type = NODE, bool kill_orphan = true);
-void killProcessGroup(pid_t pgid); //! Should prob have a error return
+bool killProcessGroup(pid_t pgid, int sig = SIGINT); // false if the signal couldn't be sent
+bool processGroupExists(pid_t pgid);
+
+// Process groups sent SIGINT that haven't died yet, and when to give up and send SIGTERM.
+// Checked every heartbeat so a kill request never blocks the executor.
+std::map<pid_t, std::chrono::steady_clock::time_point> pending_kills;
+static constexpr std::chrono::seconds kill_grace_period{3};
+static constexpr std::chrono::milliseconds shutdown_poll_period{100}; // how often the destructor re-checks pending_kills
 
     rclcpp::TimerBase::SharedPtr heartbeat_timer;
 
