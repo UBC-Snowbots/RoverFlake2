@@ -106,8 +106,10 @@ void HeartNode::killProcessGroup(pid_t pgid) {
     if (killpg(pgid, SIGINT) < 0) {
         RCLCPP_ERROR(this->get_logger(), "Error sending SIGINT to process group %d: %s", 
                     pgid, strerror(errno));
+        return;
     }
-    //! Should increase sig to sigterm and whatnot
+    // If it's still alive after the grace period, checkForExitedSubsystems() sends SIGTERM
+    pending_kills[pgid] = std::chrono::steady_clock::now() + kill_grace_period;
 }
 
 
@@ -130,11 +132,62 @@ void HeartNode::heartRequestCallback(const rover_msgs::msg::HeartRequest::Shared
         // RCLCPP_INFO(this->get_logger(), "Subsystem %s KILLED", request->subsystem_name.c_str());
         break;
     }
+    heartbeat(); // send feedback right away so HMIs don't wait a full beat to update
 }
 
 
 
+// Called every heartbeat. Never blocks (WNOHANG).
+void HeartNode::checkForExitedSubsystems(){
+    // waitpid is how we find out a child died, and it also reaps it so it doesn't sit around as a zombie
+    int status = 0;
+    pid_t done;
+    while((done = waitpid(-1, &status, WNOHANG)) > 0){
+        for(auto &pair : subsystems){
+            SubSystem &subsys = pair.second;
+            if(subsys.pid == done && subsys.online){
+                subsys.online = false;
+                RCLCPP_WARN(this->get_logger(), "Subsystem %s (PID %d) exited on its own (status %d)",
+                            subsys.name.c_str(), done, status);
+            }
+        }
+    }
+
+    // Escalate kills that SIGINT didn't finish within the grace period
+    auto now = std::chrono::steady_clock::now();
+    for(auto it = pending_kills.begin(); it != pending_kills.end();){
+        pid_t pgid = it->first;
+        if(killpg(pgid, 0) < 0 && errno == ESRCH){ // whole group is gone
+            it = pending_kills.erase(it);
+        }else if(now >= it->second){
+            RCLCPP_WARN(this->get_logger(), "Process group %d ignored SIGINT, sending SIGTERM", pgid);
+            killpg(pgid, SIGTERM);
+            it = pending_kills.erase(it);
+        }else{
+            ++it;
+        }
+    }
+}
+
+HeartNode::~HeartNode(){
+    if(!kill_subsystems_on_exit){
+        return;
+    }
+    for(auto &pair : subsystems){
+        if(pair.second.online){
+            killSubSystem(pair.second);
+        }
+    }
+    // The heartbeat timer is dead by now, so drive the SIGINT -> SIGTERM escalation here.
+    // Ends within kill_grace_period: every pending group is either gone or gets SIGTERM.
+    while(!pending_kills.empty()){
+        usleep(100000);
+        checkForExitedSubsystems();
+    }
+}
+
 void HeartNode::heartbeat(){
+    checkForExitedSubsystems();
     rover_msgs::msg::HeartRequest msg;
     msg.header = rover_utils::createHeader(); 
     for(const auto &pair : subsystems){
