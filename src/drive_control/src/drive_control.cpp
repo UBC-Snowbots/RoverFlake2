@@ -1,8 +1,32 @@
 #include "drive_control.h"
 
+#include <rcl_interfaces/msg/parameter_descriptor.hpp>
+#include <stdexcept>
+#include <string>
+
 DriveControlNode::DriveControlNode() : Node("drive_control_node") {
 
     RCLCPP_INFO(this->get_logger(), "DEBUG: Initializing Drive Control Node");
+
+    rcl_interfaces::msg::ParameterDescriptor mapping_descriptor;
+    mapping_descriptor.description = "Drive controller mapping (set at startup)";
+    mapping_descriptor.read_only = true;
+    const auto mapping = declare_parameter<std::string>("drive_mapping", "PS4_DRIVE", mapping_descriptor);
+    if (mapping == "PS4_DRIVE") {
+        game_controller = ArmControllerConfig::GameController::PS4_DRIVE;
+    } else if (mapping == "PS4_JOY_LINUX") {
+        game_controller = ArmControllerConfig::GameController::PS4_JOY_LINUX;
+    } else if (mapping == "PS4_JOY_LINUX_ANDRES") {
+        game_controller = ArmControllerConfig::GameController::PS4_JOY_LINUX_ANDRES;
+    } else if (mapping == "SWITCH_PRO_CONTROLLER") {
+        game_controller = ArmControllerConfig::GameController::SWITCH_PRO_CONTROLLER;
+    } else if (mapping == "CYBORG_JOYSTICK") {
+        game_controller = ArmControllerConfig::GameController::CYBORG_JOYSTICK;
+    } else {
+        RCLCPP_FATAL(get_logger(), "Unknown drive_mapping '%s'", mapping.c_str());
+        throw std::invalid_argument("Unknown drive_mapping: " + mapping);
+    }
+    RCLCPP_INFO(get_logger(), "Drive mapping: %s", mapping.c_str());
 
     cmd_vel_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
 

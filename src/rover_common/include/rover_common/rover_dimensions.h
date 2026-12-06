@@ -1,5 +1,5 @@
 /*
- * Measured physical parameters of the rover drive system.
+ * Measured physical dimensions of the rover drive system.
  *
  * Single source of truth for hardware measurements shared by the
  * drive_control, wheel_speed, and motor_control nodes. Update here when

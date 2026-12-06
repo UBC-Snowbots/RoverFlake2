@@ -6,7 +6,7 @@
 #include "std_msgs/msg/float64.hpp"
 #include <vector>
 #include "rclcpp/qos.hpp"  // Include QoS header
-#include "measured_params.h" // TRACK_WIDTH_METERS, WHEEL_RADIUS_METERS
+#include <rover_common/rover_dimensions.h> // TRACK_WIDTH_METERS, WHEEL_RADIUS_METERS
 
 class WheelSpeedNode : public rclcpp::Node {
 public:
