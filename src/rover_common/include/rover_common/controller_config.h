@@ -1,5 +1,5 @@
 /**
- * controller_config.h
+ * rover_common/controller_config.h
  * 
  * This is for gamepads / game controllers, not for the control base joysticks
  * 

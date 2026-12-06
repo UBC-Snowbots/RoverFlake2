@@ -11,8 +11,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joy.hpp"
 #include "geometry_msgs/msg/twist.hpp"
-#include "controller_config.h" // ArmControllerConfig::process_joy_input + controller mappings (arm_control pkg)
-#include "measured_params.h"   // TRACK_WIDTH_METERS
+#include <rover_common/controller_config.h> // ArmControllerConfig::process_joy_input + controller mappings
+#include <rover_common/rover_dimensions.h> // TRACK_WIDTH_METERS
 
 #define MAX_LINEAR_SPEED_MPS 1.4
 // Full-stick yaw rate (rad/s), derived so a full-stick pivot drives the

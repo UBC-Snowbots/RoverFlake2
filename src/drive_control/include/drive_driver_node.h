@@ -2,7 +2,7 @@
 #include <rover_moteus_common/moteus_node.h>
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include "rover_msgs/msg/drive_feedback.hpp"
-#include "measured_params.h"
+#include <rover_common/rover_dimensions.h>
 
 #include <algorithm> // For std::clamp
 #include <cmath>     // For M_PI, NAN
