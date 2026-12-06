@@ -22,11 +22,9 @@ constexpr double WHEEL_CIRCUMFERENCE_METERS = (2.0 * M_PI * WHEEL_RADIUS_METERS)
 
 /**
  * Unit conversions
- * Wheel surface speed (m/s) <-> output-shaft rev/s, and rev <-> rad for the
- * odometry feedback message (which reports positions in radians).
+ * Wheel surface speed (m/s) <-> output-shaft rev/s.
  */
 constexpr double MS_TO_REVS = (1.0 / WHEEL_CIRCUMFERENCE_METERS);
-constexpr double REVS_TO_RADS = (2.0 * M_PI);
 
 
 constexpr int DRIVE_MOTOR_CAN_ID_BASE = 10;
@@ -77,14 +75,14 @@ class DriveDriverNode : public MoteusNode {
         // Function to record target velocity for use in the motor control loop
         void setVelocity(const std::vector<int>& selected_motors, float velocity);
 
-        // Publisher for drive feedback (velocity and position of each motor)
+        // Publisher for drive feedback
         rclcpp::Publisher<rover_msgs::msg::DriveFeedback>::SharedPtr drive_feedback_pub_;
 
         // Callback functions for left and right wheel velocity subscriptions
         void leftWheelCallback(const std_msgs::msg::Float64MultiArray::SharedPtr msg);
         void rightWheelCallback(const std_msgs::msg::Float64MultiArray::SharedPtr msg);
 
-        // Function to publish the target/actual position and velocity of each motor for odometry
+        // Publish target velocity and telemetry for each motor
         void publishDriveFeedback();
 
         // Subscriber declarations for left and right wheel velocities as Float64MultiArray
@@ -100,10 +98,6 @@ class DriveDriverNode : public MoteusNode {
         // The most recent velocity command per motor, in output-shaft rev/s,
         // clamped to the max velocity
         double target_velocities_revs_[NUM_MOTORS] = {0.0};
-
-        // Commanded position integrated from target velocity (radians), reported
-        // in DriveFeedback.target_positions for odometry consumers
-        double target_positions_rad_[NUM_MOTORS] = {0.0};
 
         bool first_cycle_ = true;
 

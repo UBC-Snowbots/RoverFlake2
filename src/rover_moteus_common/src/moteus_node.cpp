@@ -103,6 +103,7 @@ void MoteusNode::run() {
 
     // ── Stage 9: safety + publish (unchanged, but read motor_cmds_ for des_) ─
     checkAlerts();
+    checkFaults();
     // ... your existing arm_feedback / MoteusArmStatus / joint_states publish,
     //     with active_cmds_[i]  ->  motor_cmds_[i]  in the des_position/des_velocity lines.
 }
