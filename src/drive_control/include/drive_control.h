@@ -11,8 +11,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joy.hpp"
 #include "geometry_msgs/msg/twist.hpp"
-#include "controller_config.h" // ArmControllerConfig::process_joy_input + controller mappings (arm_control pkg)
-#include "measured_params.h"   // TRACK_WIDTH_METERS
+#include <rover_common/controller_config.h> // ArmControllerConfig::process_joy_input + controller mappings
+#include <rover_common/rover_dimensions.h> // TRACK_WIDTH_METERS
 
 #define MAX_LINEAR_SPEED_MPS 1.4
 // Full-stick yaw rate (rad/s), derived so a full-stick pivot drives the
@@ -31,8 +31,7 @@ public:
 private:
     void joyCallback(const sensor_msgs::msg::Joy::SharedPtr msg);  // Callback function for joystick input
 
-    // Which physical gamepad /joy comes from. PS4_JOY_LINUX matches the
-    // previously hardcoded mapping (axes 1/3, button 0 turbo).
+    // Selected at startup by the drive_mapping parameter.
     ArmControllerConfig::GameController game_controller = ArmControllerConfig::GameController::PS4_DRIVE;
 
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_pub_;  // Publisher for velocity commands

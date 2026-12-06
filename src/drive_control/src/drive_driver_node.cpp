@@ -1,4 +1,5 @@
 #include "drive_driver_node.h"
+#include "drive_feedback.h"
 
 namespace {
     std::vector<MotorConfig> get_drive_configuration() {
@@ -12,7 +13,6 @@ namespace {
         return motors;
     }
     std::vector<std::string> get_drive_motor_names() {
-        // TODO: change so drive train is fixed version
         return {"left_rear", "left_mid", "left_front", "right_front", "right_mid", "right_rear"};
     }
 
@@ -86,10 +86,6 @@ void DriveDriverNode::prepareCommands() {
         c.velocity       = target_velocities_revs_[i];
         c.max_velocity   = MAX_VELOCITY_REVS;
         c.max_acceleration = MAX_ACCEL_REVS;
-        
-        // Integrate the commanded velocity for DriveFeedback.target_positions
-        target_positions_rad_[i] +=
-            c.velocity * REVS_TO_RADS * dt;
     }
 }
 
@@ -124,27 +120,13 @@ void DriveDriverNode::rightWheelCallback(const std::shared_ptr<std_msgs::msg::Fl
 }
 
 /**
- * Publish target/actual velocity (m/s) and position (rad) per motor.
- * Actual values come straight from the moteus telemetry replies — no more
- * host-side differentiation or ODOMETRY_RESCALE_FACTOR fudge.
+ * Publish target velocity and per-motor telemetry.
  */
 void DriveDriverNode::publishDriveFeedback() {
     rover_msgs::msg::DriveFeedback message;
 
-    message.valid_data.resize(NUM_MOTORS);
-    message.target_velocities.resize(NUM_MOTORS);
-    message.actual_velocities.resize(NUM_MOTORS);
-    message.target_positions.resize(NUM_MOTORS);
-    message.actual_positions.resize(NUM_MOTORS);
-
     for (int i = 0; i < NUM_MOTORS; i++) {
-        message.valid_data[i] = telem_[i].connected;
-
-        message.target_velocities[i] = target_velocities_revs_[i] * WHEEL_CIRCUMFERENCE_METERS;
-        message.actual_velocities[i] = telem_[i].velocity * WHEEL_CIRCUMFERENCE_METERS;
-
-        message.target_positions[i] = target_positions_rad_[i];
-        message.actual_positions[i] = telem_[i].position * REVS_TO_RADS;
+        appendDriveFeedback(message, telem_[i], target_velocities_revs_[i], WHEEL_CIRCUMFERENCE_METERS);
     }
     drive_feedback_pub_->publish(message);
 }

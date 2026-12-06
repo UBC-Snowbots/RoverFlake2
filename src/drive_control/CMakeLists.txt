@@ -8,11 +8,12 @@ endif()
 # Find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rover_msgs REQUIRED)
-find_package(rover_arm_common REQUIRED) # needed by controller_config.h (motor_addressing.h)
+find_package(rover_common REQUIRED)
 find_package(rover_moteus_common REQUIRED)
 
 # Include directories (header files)
@@ -26,17 +27,10 @@ add_executable(wheel_speed_node src/wheel_speed.cpp)
 # Link dependencies for drive_control_node
 ament_target_dependencies(drive_control_node
   rclcpp
+  rcl_interfaces
   geometry_msgs
   sensor_msgs
-  rover_arm_common
-)
-
-# Gamepad mappings + process_joy_input live in arm_control's controller_config.h.
-# Header-only use, so include it straight from the source tree (same pattern as
-# arm_hardware_interface's COMMS_DIR) instead of find_package(arm_control),
-# which would drag in the whole MoveIt dependency stack.
-target_include_directories(drive_control_node PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/../arm_control/include
+  rover_common
 )
 
 # Link dependencies for motor_control_node
@@ -45,6 +39,7 @@ ament_target_dependencies(motor_control_node
   geometry_msgs
   sensor_msgs
   rover_msgs
+  rover_common
   rover_moteus_common
   std_msgs
 )
@@ -56,6 +51,7 @@ ament_target_dependencies(wheel_speed_node
   sensor_msgs
   std_msgs  # Added std_msgs
   rover_msgs
+  rover_common
 )
 
 # Set include directories
