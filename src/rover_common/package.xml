@@ -3,12 +3,18 @@
 <package format="3">
   <name>rover_common</name>
   <version>0.1.0</version>
-  <description>Shared rover controller configuration and dimensions.</description>
+  <description>
+    Shared header-only definitions: gamepad controller configuration, rover
+    dimensions, and (under arm/) the arm contract: motor addressing, motor
+    configuration, command and telemetry structs, and the stepper-arm serial
+    protocol constants.
+  </description>
   <maintainer email="zawadzkirowan@gmail.com">rowan</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
-  <depend>rover_arm_common</depend>
+  <depend>rover_moteus_common</depend>
+  <depend>rover_utils</depend>
   <depend>sensor_msgs</depend>
 
   <export>

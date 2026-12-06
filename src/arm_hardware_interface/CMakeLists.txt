@@ -11,7 +11,7 @@ find_package(rover_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(rover_arm_common REQUIRED)
+find_package(rover_common REQUIRED)
 find_package(rover_moteus_common REQUIRED)
 find_package(serial REQUIRED)
 
@@ -33,11 +33,11 @@ include_directories(include stepper_arm ${COMMS_DIR})
 
 # CAN-FD driver for arm
 add_executable(moteus_driver src/arm_driver_node.cpp)
-ament_target_dependencies(moteus_driver rclcpp rover_msgs std_msgs sensor_msgs rover_arm_common rover_moteus_common)
+ament_target_dependencies(moteus_driver rclcpp rover_msgs std_msgs sensor_msgs rover_common rover_moteus_common)
 
 # Legacy Stepper Arm
 add_executable(stepper_arm_driver stepper_arm/ArmSerialInterface.cpp)
-ament_target_dependencies(stepper_arm_driver rclcpp rover_msgs sensor_msgs rover_arm_common serial)
+ament_target_dependencies(stepper_arm_driver rclcpp rover_msgs sensor_msgs rover_common serial)
 
 # Socet CAN driver for other loops
 add_executable(generic_can_hardware_interface src/generic_can_hardware_interface.cpp src/socket_can.cpp ${COMMS_DIR}/comms.c)

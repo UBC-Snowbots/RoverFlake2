@@ -16,7 +16,6 @@
   <depend>geometry_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>rover_msgs</depend>
-  <depend>rover_arm_common</depend>
   <depend>rover_common</depend>
   <depend>rover_moteus_common</depend>
 
