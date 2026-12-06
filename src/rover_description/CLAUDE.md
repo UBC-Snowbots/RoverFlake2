@@ -4,12 +4,13 @@ Holds the URDFs for every robot. Add new robots here instead of creating separat
 
 ## Layout
 
-- `urdf/` — one file per robot (`mini_rover.urdf`, `chassis.urdf` = big rover).
-- `meshes/chassis/`, `meshes/mini_rover/`, `meshes/arm/` — robot-specific geometry.
+- `urdf/` — one file per robot (`mini_rover.urdf`, `chassis.urdf` = big rover, `arm_gen1.urdf`, `arm_gen2.urdf`).
+- `meshes/chassis/`, `meshes/mini_rover/`, `meshes/arm_gen1/`, `meshes/arm_gen2/` — robot-specific geometry.
 - `meshes/misc/` — sensors (IMU, GPS, LiDAR). Files are prefixed by robot (`mini_rover_imu.STL`)
   because each was exported in its own assembly's link frame, so they can't be shared across robots as-is.
 - Mesh paths: `package://rover_description/meshes/<subdir>/<file>.STL`. Mesh filenames are snake_case.
-- View any URDF: `ros2 launch rover_description display_chassis.launch.py urdf:=mini_rover.urdf` (default: `chassis.urdf`)
+- View any URDF: `ros2 launch rover_description display_chassis.launch.py urdf:=mini_rover.urdf` (default: `chassis.urdf`).
+  Pass `fixed_frame:=<root link>` when the root isn't `base_link` (e.g. `link_0` for `arm_gen1.urdf`).
 
 ## SolidWorks exports
 
@@ -97,3 +98,14 @@ in `rover_cad/Chassis/URDF/` are unusable as-is:
   - rocker/bogie/wheel inertials.
   Get the real wheel size from the 26-27 wheel CAD.
 - Same mimic caveats as the mini rover: robot_state_publisher, Gazebo and Unity don't apply mimic.
+
+## Arms
+
+Two arms, each a SolidWorks export cleaned up per the section above. When the CAD changes, replace the URDF and
+meshes **in place**. Don't add versioned copies (`_v2`, `_v3`) or a separate `*_description` package; that's what
+`dev_arm_description` / `dev_arm_description_v2` were before being merged here.
+- **`arm_gen1.urdf`:** the 2024 dev arm (`URDF RevA.SLDASM`). The root link is `link_0`, not `base_link`. Used by `dev_arm_moveit_config_v2`.
+- **`arm_gen2.urdf`:** the 2025-26 arm (`MAIN Arm Assembly RevB 2025-2026 V6`), root `base_link`. Used by `dev_arm_moveit_config_v3`.
+- Both keep `<robot name="dev_arm">`. The moveit configs `xacro:include` them inside their own `<robot name="dev_arm">`,
+  and the SRDFs are named to match. Joint names must stay in sync with the SRDF, `ros2_control` xacro and controller yamls.
+- Mesh names collide between the arms (`ee_base_link`, `finger_left/right`), which is why each has its own subdir.

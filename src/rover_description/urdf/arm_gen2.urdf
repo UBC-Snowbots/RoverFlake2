@@ -26,7 +26,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/base_link.STL" />
+          filename="package://rover_description/meshes/arm_gen2/base_link.STL" />
       </geometry>
       <material
         name="">
@@ -40,7 +40,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/base_link.STL" />
+          filename="package://rover_description/meshes/arm_gen2/base_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -66,7 +66,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a1_shoulder_base.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a1_shoulder_base.STL" />
       </geometry>
       <material
         name="">
@@ -80,7 +80,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a1_shoulder_base.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a1_shoulder_base.STL" />
       </geometry>
     </collision>
   </link>
@@ -124,7 +124,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a2_link_1.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a2_link_1.STL" />
       </geometry>
       <material
         name="">
@@ -138,7 +138,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a2_link_1.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a2_link_1.STL" />
       </geometry>
     </collision>
   </link>
@@ -182,7 +182,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a3_axis4_housing.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a3_axis4_housing.STL" />
       </geometry>
       <material
         name="">
@@ -196,7 +196,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a3_axis4_housing.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a3_axis4_housing.STL" />
       </geometry>
     </collision>
   </link>
@@ -240,7 +240,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a4_link2.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a4_link2.STL" />
       </geometry>
       <material
         name="">
@@ -254,7 +254,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a4_link2.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a4_link2.STL" />
       </geometry>
     </collision>
   </link>
@@ -298,7 +298,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a5_internal_upright.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a5_internal_upright.STL" />
       </geometry>
       <material
         name="">
@@ -312,7 +312,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a5_internal_upright.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a5_internal_upright.STL" />
       </geometry>
     </collision>
   </link>
@@ -356,7 +356,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a6_EE_holder.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a6_ee_holder.STL" />
       </geometry>
       <material
         name="">
@@ -370,7 +370,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/a6_EE_holder.STL" />
+          filename="package://rover_description/meshes/arm_gen2/a6_ee_holder.STL" />
       </geometry>
     </collision>
   </link>
@@ -425,7 +425,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/ee_base_link.STL" />
+          filename="package://rover_description/meshes/arm_gen2/ee_base_link.STL" />
       </geometry>
       <material
         name="">
@@ -439,7 +439,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/ee_base_link.STL" />
+          filename="package://rover_description/meshes/arm_gen2/ee_base_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -465,7 +465,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/finger_left.STL" />
+          filename="package://rover_description/meshes/arm_gen2/finger_left.STL" />
       </geometry>
       <material
         name="">
@@ -479,7 +479,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/finger_left.STL" />
+          filename="package://rover_description/meshes/arm_gen2/finger_left.STL" />
       </geometry>
     </collision>
   </link>
@@ -523,7 +523,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/finger_right.STL" />
+          filename="package://rover_description/meshes/arm_gen2/finger_right.STL" />
       </geometry>
       <material
         name="">
@@ -537,7 +537,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://dev_arm_description_v2/meshes/finger_right.STL" />
+          filename="package://rover_description/meshes/arm_gen2/finger_right.STL" />
       </geometry>
     </collision>
   </link>
