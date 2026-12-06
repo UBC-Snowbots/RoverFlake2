@@ -1,4 +1,5 @@
 build:
+  symlink-install: true
   cmake-args:
     - -DCMAKE_POLICY_DEFAULT_CMP0167=OLD
     - -DCMAKE_POLICY_DEFAULT_CMP0148=OLD

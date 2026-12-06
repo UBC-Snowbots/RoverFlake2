@@ -22,7 +22,7 @@ Once the repo is set up, try to build!
 
 From the root of RoverFlake2:
 > `colcon build`
-(it should automatically use --symlink-install as set in `colcon_defaults.yaml`)
+(it should automatically use `--symlink-install` as set in `colcon.defaults.yaml`)
 
 If you get an error... panic, scream, and hurl insults at your computer. Then look at common issues and ask for help in the discord. 
 
