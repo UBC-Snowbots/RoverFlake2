@@ -29,7 +29,7 @@ public:
     this->get_parameter("heartbeat_rate", heartbeat_rate_param);
     // Kill every running subsystem when this heart shuts down (default on). Needed because setsid()
     // puts subsystems in their own group, so a launch file's SIGINT never reaches them and they'd be orphaned.
-    // Set false to leave subsystems running after the heart exits.
+    // Set false to leave subsystems running after the heart exits - This would result in duplicate nodes... might just remove this param option altogether.
     this->get_parameter_or("kill_subsystems_on_exit", kill_subsystems_on_exit, true);
 
     // std::string request_topic = my_name + "/request";

@@ -12,7 +12,7 @@
     request_topic: "/heart_arm_hmi/request"
     heart_feedback_topic: "/heart_arm_hmi/running_subsystems"
     heartbeat_rate: 2.0
-    kill_subsystems_on_exit: true # closing the launch stops the driver/joy too
+    kill_subsystems_on_exit: true # closing the launch stops the driver/joy too. Otherwise, relaunching would cause duplicate nodes. 
 
 /main_hmi_node:
   ros__parameters:
