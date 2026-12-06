@@ -21,5 +21,4 @@ inline void appendDriveFeedback(rover_msgs::msg::DriveFeedback& message,
     message.temperatures.push_back(telemetry.temperature);
     message.modes.push_back(telemetry.mode);
     message.faults.push_back(telemetry.fault);
-    message.limit_switches.push_back(telemetry.limit_switch);
 }

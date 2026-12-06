@@ -10,4 +10,3 @@ float64[] powers             # W
 float64[] temperatures       # controller temperature, degrees C
 int32[] modes
 int32[] faults
-bool[] limit_switches        # not queried by the drive driver
