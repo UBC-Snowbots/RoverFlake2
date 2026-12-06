@@ -1,6 +1,6 @@
 moveit_setup_assistant_config:
   urdf:
-    package: dev_arm_moveit_config_v2
+    package: arm_gen1_moveit_config
     relative_path: config/dev_arm.urdf.xacro
   srdf:
     relative_path: config/dev_arm.srdf

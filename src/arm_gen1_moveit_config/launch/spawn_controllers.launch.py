@@ -3,5 +3,5 @@ from moveit_configs_utils.launches import generate_spawn_controllers_launch
 
 
 def generate_launch_description():
-    moveit_config = MoveItConfigsBuilder("dev_arm", package_name="dev_arm_moveit_config_v3").to_moveit_configs()
+    moveit_config = MoveItConfigsBuilder("dev_arm", package_name="arm_gen1_moveit_config").to_moveit_configs()
     return generate_spawn_controllers_launch(moveit_config)

@@ -5,10 +5,14 @@ from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
-from launch.actions import ExecuteProcess
+from launch.actions import ExecuteProcess, TimerAction
 import xacro
 from moveit_configs_utils import MoveItConfigsBuilder
 from xacro import process_file
+from launch.actions import IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch_ros.substitutions import FindPackageShare
+from launch.substitutions import PathJoinSubstitution
 
 def xacro_to_urdf(package_name, file_path):
     package_path = get_package_share_directory(package_name)
@@ -40,7 +44,7 @@ def load_yaml(package_name, file_path):
 
 def generate_launch_description():
     moveit_config = (
-        MoveItConfigsBuilder("dev_arm")
+        MoveItConfigsBuilder("dev_arm", package_name="arm_gen2_moveit_config")
         .robot_description(file_path="config/dev_arm.urdf.xacro")
         .robot_description_semantic(file_path="config/dev_arm.srdf")
         .robot_description_kinematics(file_path="config/kinematics.yaml")
@@ -48,7 +52,7 @@ def generate_launch_description():
     )
 
     # Get parameters for the Servo node
-    servo_yaml = load_yaml("dev_arm_moveit_config_v2", "config/rover_servo_params_dev_arm.yaml")
+    servo_yaml = load_yaml("arm_gen2_moveit_config", "config/rover_servo_params_dev_arm.yaml")
     servo_params = {"moveit_servo": servo_yaml}
 
     # RViz
@@ -71,7 +75,7 @@ def generate_launch_description():
 
     # ros2_control using FakeSystem as hardware
     ros2_controllers_path = os.path.join(
-        get_package_share_directory("dev_arm_moveit_config_v2"),
+        get_package_share_directory("arm_gen2_moveit_config"),
         "config",
         "ros2_controllers.yaml",
     )
@@ -105,6 +109,12 @@ def generate_launch_description():
         arguments=["arm_controller", "-c", "/controller_manager"],
     )
 
+    gripper_controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        arguments=["gripper_controller", "-c", "/controller_manager"],
+    )
+
     # Launch as much as possible in components
     container = ComposableNodeContainer(
         name="moveit_servo_demo_container",
@@ -135,7 +145,7 @@ def generate_launch_description():
                 package="tf2_ros",
                 plugin="tf2_ros::StaticTransformBroadcasterNode",
                 name="static_tf2_broadcaster",
-                parameters=[{"child_frame_id": "/link_0", "frame_id": "/world"}],
+                parameters=[{"child_frame_id": "/base_link", "frame_id": "/world"}],
             ),
 #            ComposableNode(
  #               package="moveit_servo",
@@ -174,22 +184,38 @@ def generate_launch_description():
             moveit_config.robot_description_kinematics,
         ]
     )
-    joy_params = {
-        # 'dev': '/dev/input/js0',       # Joystick device file
-        'deadzone': 0.05,              # Deadzone for joystick axes
-        'autorepeat_rate': 100.0,       # Autorepeat rate in Hz
-        'coalesce_interval': 0.01,    # Interval to coalesce events
-    }
-    joy_node = Node(
-        package='joy_linux',
-        executable='joy_linux_node',  # Replace with the correct executable name if different
-        name='joy_node',
-        output='screen',
-        parameters=[joy_params],
-        remappings=[
-            ('/joy', '/joy'),  # Remap topics if necessary
-        ],
+    # joy_arm_control — clean joystick → TwistStamped mapper
+    joy_arm_node = Node(
+        package="arm_control",
+        executable="joy_arm_control",
+        output="screen",
     )
+    joy_node = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution([
+                FindPackageShare("rover_launchers"),
+                "launch",
+                "game_controller.launch.py"
+            ])
+        )
+    )
+
+    # joy_params = {
+    #     # 'dev': '/dev/input/js0',       # Joystick device file
+    #     'deadzone': 0.1,               # Deadzone for joystick axes
+    #     'autorepeat_rate': 20.0,       # Autorepeat rate in Hz
+    #     'coalesce_interval': 0.05,     # Interval to coalesce events
+    # }
+    # joy_node = Node(
+    #     package='joy',
+    #     executable='joy_node',
+    #     name='joy_node',
+    #     output='screen',
+    #     parameters=[joy_params],
+    #     remappings=[
+    #         ('/joy', '/joy'),  # Remap topics if necessary
+    #     ],
+    # )
     hmi_node = Node(
         package='rover_hmi',
         executable='main_hmi_node',  # Replace with the correct executable name if different
@@ -202,6 +228,17 @@ def generate_launch_description():
         name='arm_hardware_interface_node',
         #output='log',
 	)
+
+    # Auto-start servo after a delay to let the planning scene initialize
+    start_servo = TimerAction(
+        period=3.0,  # seconds — wait for servo_node, controllers, and planning scene to be ready
+        actions=[
+            ExecuteProcess(
+                cmd=['ros2', 'service', 'call', '/servo_node/start_servo', 'std_srvs/srv/Trigger', '{}'],
+                output='screen',
+            )
+        ],
+    )
    
 
     return LaunchDescription(
@@ -210,11 +247,15 @@ def generate_launch_description():
             ros2_control_node,
             #hmi_node,
            # arm_hardware_interface_node,
-            # joint_state_broadcaster_spawner,
+            joint_state_broadcaster_spawner,
             arm_controller_spawner,
-            # servo_node,
-            custom_servo_node,
+            gripper_controller_spawner,
+            servo_node,
+            # custom_servo_node,
+            joy_arm_node,
+            joy_node, 
             container,
+            start_servo,
         ]
     )
 

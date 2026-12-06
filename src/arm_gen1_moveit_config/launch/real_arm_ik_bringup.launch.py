@@ -11,7 +11,7 @@ Based on dev_arm_moveit_bringup.launch.py but:
   - INCLUDES the HMI node for IK button control.
 
 Usage:
-  ros2 launch dev_arm_moveit_config_v2 real_arm_ik_bringup.launch.py
+  ros2 launch arm_gen1_moveit_config real_arm_ik_bringup.launch.py
 """
 
 import os
@@ -37,9 +37,9 @@ def load_yaml(package_name, file_path):
 
 
 def generate_launch_description():
-    # Use the v2 MoveIt config (old arm, joint_1..joint_6)
+    # gen1 arm (stepper_arm, joint_1..joint_6)
     moveit_config = (
-        MoveItConfigsBuilder("dev_arm", package_name="dev_arm_moveit_config_v2")
+        MoveItConfigsBuilder("dev_arm", package_name="arm_gen1_moveit_config")
         .robot_description(file_path="config/dev_arm.urdf.xacro")
         .robot_description_semantic(file_path="config/dev_arm.srdf")
         .robot_description_kinematics(file_path="config/kinematics.yaml")
@@ -48,7 +48,7 @@ def generate_launch_description():
 
     # Servo parameters
     servo_yaml = load_yaml(
-        "dev_arm_moveit_config_v2", "config/rover_servo_params_dev_arm.yaml"
+        "arm_gen1_moveit_config", "config/rover_servo_params_dev_arm.yaml"
     )
     servo_params = {"moveit_servo": servo_yaml}
 

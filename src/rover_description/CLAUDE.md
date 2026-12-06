@@ -104,8 +104,8 @@ in `rover_cad/Chassis/URDF/` are unusable as-is:
 Two arms, each a SolidWorks export cleaned up per the section above. When the CAD changes, replace the URDF and
 meshes **in place**. Don't add versioned copies (`_v2`, `_v3`) or a separate `*_description` package; that's what
 `dev_arm_description` / `dev_arm_description_v2` were before being merged here.
-- **`arm_gen1.urdf`:** the 2024 dev arm (`URDF RevA.SLDASM`). The root link is `link_0`, not `base_link`. Used by `dev_arm_moveit_config_v2`.
-- **`arm_gen2.urdf`:** the 2025-26 arm (`MAIN Arm Assembly RevB 2025-2026 V6`), root `base_link`. Used by `dev_arm_moveit_config_v3`.
+- **`arm_gen1.urdf`:** the 2024 dev arm, aka `stepper_arm` (`URDF RevA.SLDASM`). The active arm. The root link is `link_0`, not `base_link`. Used by `arm_gen1_moveit_config`.
+- **`arm_gen2.urdf`:** the 2025-26 moteus arm (`MAIN Arm Assembly RevB 2025-2026 V6`), root `base_link`. Not assembled yet. Used by `arm_gen2_moveit_config`.
 - Both keep `<robot name="dev_arm">`. The moveit configs `xacro:include` them inside their own `<robot name="dev_arm">`,
   and the SRDFs are named to match. Joint names must stay in sync with the SRDF, `ros2_control` xacro and controller yamls.
 - Mesh names collide between the arms (`ee_base_link`, `finger_left/right`), which is why each has its own subdir.
