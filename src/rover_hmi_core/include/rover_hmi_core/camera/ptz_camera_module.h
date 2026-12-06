@@ -18,14 +18,14 @@ class PtzPreview;
 class PtzKeyFilter;
 
 // PtzCameraModule — live feed + pan/tilt/zoom panel for the PTZ IP camera
-// (src/ptz_cam, feature/ptz_camera).
+// (src/cameras, feature/ptz_camera).
 //
 // Control contract (same as the old rover_hmi dashboard): everything rides one
 // geometry_msgs/Vector3 on /ptz/control — x=pan, y=tilt, z=zoom; sign is the
 // direction, 0 stops that axis. Press = start, release = stop. Rover-side,
 // pitch_tilt_node consumes x/y (serial gimbal) and the zoom node consumes z.
 //
-// ROS interface (all served by ptz_cam):
+// ROS interface (all served by cameras):
 //   sub /ip_camera/camera/image_raw   sensor_msgs/Image      gscam RTSP feed
 //   pub /ptz/control           geometry_msgs/Vector3  x=pan, y=tilt, z=zoom; 0 = stop
 class PtzCameraModule : public rover_hmi_core::GuiModule {

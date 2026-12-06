@@ -1,8 +1,0 @@
-{
-    "cameras": [
-        {
-            "name": "realsense415",
-            "params_file": "realsense415.yaml"
-        }
-    ]
-}
