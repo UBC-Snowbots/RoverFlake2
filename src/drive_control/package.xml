@@ -12,6 +12,7 @@
 
   <!-- Dependencies -->
   <depend>rclcpp</depend>
+  <depend>rcl_interfaces</depend>
   <depend>geometry_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>rover_msgs</depend>

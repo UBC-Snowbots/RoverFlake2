@@ -8,6 +8,7 @@ endif()
 # Find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
@@ -26,6 +27,7 @@ add_executable(wheel_speed_node src/wheel_speed.cpp)
 # Link dependencies for drive_control_node
 ament_target_dependencies(drive_control_node
   rclcpp
+  rcl_interfaces
   geometry_msgs
   sensor_msgs
   rover_common
