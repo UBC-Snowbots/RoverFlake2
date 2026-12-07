@@ -21,7 +21,7 @@
 
   <!-- Used by bringup_mini_rover_drive.launch.py -->
   <exec_depend>joy_linux</exec_depend>
-  <exec_depend>arm_hardware_interface</exec_depend>
+  <exec_depend>can</exec_depend>
 
   <!-- Testing dependencies -->
   <test_depend>ament_lint_auto</test_depend>
