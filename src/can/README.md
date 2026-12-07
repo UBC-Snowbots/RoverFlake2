@@ -96,6 +96,6 @@ publisher for anything that returns a name.
   between the sender's firmware and this build.
 - CAN FD frames longer than `MAX_MESSAGE_PAYLOAD_SIZE_BYTES` are dropped, since
   comms' `can_msg_t` cannot hold them.
-- `sender_id` on the outgoing topic is ignored. The node stamps its own
-  `device_id` parameter on everything it transmits. If `device_id` is left at
-  the invalid default the node still receives, but refuses to send.
+- The node has no device id of its own. Frames on the outgoing topic go out
+  with the `sender_id` the publisher filled in (29-bit id = `sender_id << 16 | type`),
+  so each translator sets its own `device_id` parameter.
