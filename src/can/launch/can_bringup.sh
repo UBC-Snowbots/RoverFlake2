@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brings a SocketCAN interface up with the settings from config/can_loop.yaml.
+# Brings a SocketCAN interface up with the settings from config/can_loop_on_board.yaml.
 #
 # Bitrate and bit timing belong to the network interface, not to our process, so
 # they get set with `ip link`. That needs root - either run this yourself once
@@ -7,7 +7,7 @@
 # bring_up_interface launch argument, which needs passwordless sudo).
 #
 # Usage:
-#   ./can_setup.sh --interface can0 --bitrate 500000 [options]
+#   ./can_bringup.sh --interface can0 --bitrate 500000 [options]
 #
 # Options:
 #   --interface NAME          interface name, ie can0            (required)

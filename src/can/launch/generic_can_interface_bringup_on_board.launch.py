@@ -1,6 +1,6 @@
 # Launches one CAN loop: optionally brings the interface up, then starts the node.
 #
-#   ros2 launch rover_can can_loop.launch.py loop_name:=drive can_interface:=can0
+#   ros2 launch can generic_can_interface_bringup_on_board.launch.py loop_name:=drive can_interface:=can0
 #
 # To launch more than one loop, include this file once per loop from your top
 # level launch file, with a different loop_name / can_interface / config_file.
@@ -56,13 +56,13 @@ def launch_setup(context, *args, **kwargs):
 
     if bring_up_interface:
         script_path = os.path.join(
-            get_package_share_directory("arm_hardware_interface"), "launch", "can_bringup.sh")
+            get_package_share_directory("can"), "launch", "can_bringup.sh")
         actions.append(ExecuteProcess(
             cmd=build_can_setup_command(script_path, can_interface, config),
             output="screen"))
 
     actions.append(Node(
-        package="arm_hardware_interface",
+        package="can",
         executable="generic_can_hardware_interface",
         # Node name is unique per loop so two loops can run side by side.
         name="can_node_" + loop_name,
@@ -83,7 +83,7 @@ def launch_setup(context, *args, **kwargs):
 
 def generate_launch_description():
     default_config = os.path.join(
-        get_package_share_directory("arm_hardware_interface"), "config", "can_loop_on_board.yaml")
+        get_package_share_directory("can"), "config", "can_loop_on_board.yaml")
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -97,7 +97,7 @@ def generate_launch_description():
             description="Path to the loop's yaml config"),
         DeclareLaunchArgument(
             "bring_up_interface", default_value="false",
-            description="Run can_setup.sh before starting the node. Needs passwordless sudo."),
+            description="Run can_bringup.sh before starting the node. Needs passwordless sudo."),
 
         OpaqueFunction(function=launch_setup),
     ])

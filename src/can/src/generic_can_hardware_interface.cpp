@@ -44,7 +44,7 @@ CanNode::CanNode() : Node("generic_can_hardware_interface")
     if (!can_bus.open(can_interface, enable_can_fd)) {
         RCLCPP_FATAL(this->get_logger(), "Could not open CAN interface '%s': %s",
                      can_interface.c_str(), can_bus.last_error().c_str());
-        RCLCPP_FATAL(this->get_logger(), "Is the interface up? Try scripts/can_setup.sh");
+        RCLCPP_FATAL(this->get_logger(), "Is the interface up? Try launch/can_bringup.sh");
         throw std::runtime_error("failed to open CAN interface");
     }
 

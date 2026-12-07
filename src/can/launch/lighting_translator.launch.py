@@ -11,7 +11,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     default_config = os.path.join(
-        get_package_share_directory('rover_lighting'),
+        get_package_share_directory('can'),
         'config',
         'lighting_translator.yaml')
 
@@ -21,7 +21,7 @@ def generate_launch_description():
         description='Parameter file for the lighting translator')
 
     translator = Node(
-        package='rover_lighting',
+        package='can',
         executable='lighting_translator',
         name='lighting_translator',
         output='screen',

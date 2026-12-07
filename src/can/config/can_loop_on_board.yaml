@@ -29,7 +29,7 @@
     enable_can_fd: false 
 
     # ---- Link settings ----
-    # These are used by scripts/can_setup.sh, NOT by the node itself. Bitrate
+    # These are used by launch/can_bringup.sh, NOT by the node itself. Bitrate
     # and bit timing are a property of the network interface, so they get set
     # with `ip link` before the node starts.
     link:

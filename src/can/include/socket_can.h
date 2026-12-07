@@ -1,6 +1,6 @@
 // Thin wrapper around a SocketCAN raw socket.
 // Knows nothing about ROS2 or the comms library - it just moves frames.
-// Bringing the interface up (bitrate, timing, fd) is NOT done here, see scripts/can_setup.sh.
+// Bringing the interface up (bitrate, timing, fd) is NOT done here, see launch/can_bringup.sh.
 #pragma once
 
 #include <linux/can.h>
