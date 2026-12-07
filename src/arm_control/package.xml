@@ -40,7 +40,6 @@
   <depend>rover_msgs</depend>
   <depend>rover_utils</depend> 
   <depend>moteus_msgs</depend>
-  <depend>rover_arm_common</depend>
   <depend>rover_common</depend>
 
 

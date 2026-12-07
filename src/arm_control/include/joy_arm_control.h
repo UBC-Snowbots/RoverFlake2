@@ -5,9 +5,9 @@
 #include "geometry_msgs/msg/twist_stamped.hpp"
 #include "trajectory_msgs/msg/joint_trajectory.hpp"
 #include <rover_common/controller_config.h>
-#include <rover_arm_common/arm_commands.h>       // CMD_*, MotorCommand
-#include <rover_arm_common/motor_config.h>
-#include <rover_arm_common/motor_addressing.h>
+#include <rover_common/arm/arm_commands.h>       // CMD_*, MotorCommand
+#include <rover_common/arm/motor_config.h>
+#include <rover_common/arm/motor_addressing.h>
 
 #include <unordered_map>
 #include <string>

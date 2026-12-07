@@ -1,6 +1,6 @@
 #include <RoverHMI.h>
-#include <rover_arm_common/arm_commands.h>
-#include <rover_arm_common/motor_addressing.h>
+#include <rover_common/arm/arm_commands.h>
+#include <rover_common/arm/motor_addressing.h>
 
 int main(int argc, char* argv[]){
 
