@@ -13,7 +13,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     can_loop_launch = os.path.join(
-        get_package_share_directory("arm_hardware_interface"),
+        get_package_share_directory("can"),
         "launch", "generic_can_interface_bringup_on_board.launch.py")
 
     return LaunchDescription([
@@ -37,7 +37,7 @@ def generate_launch_description():
 
         # Turns /cmd_vel into CAN messages on /can/main/outgoing.
         Node(
-            package="arm_hardware_interface",
+            package="can",
             executable="mini_rover_translator",
             name="mini_rover_translator",
             output="screen",

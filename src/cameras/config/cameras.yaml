@@ -1,0 +1,5 @@
+cameras:
+  - name: realsense415
+    params_file: realsense415.yaml
+  #- name: realsense435
+  #  params_file: realsense435i.yaml

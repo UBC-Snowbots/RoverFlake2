@@ -1,8 +1,0 @@
-# per-run outputs — never commit field data
-missions/
-
-# big binary imagery — refetch with `ros2 run rover_mapping fetch_tiles`
-imagery/
-
-__pycache__/
-.pytest_cache/
