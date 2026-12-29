@@ -27,3 +27,6 @@ moveit_simple_controller_manager:
       - finger_right_joint
     action_ns: gripper_cmd
     default: true
+# Wait a bit longer than the controller goal_time (2.0 s), or MoveIt gives up while the arm is still settling
+trajectory_execution:
+  allowed_goal_duration_margin: 2.5

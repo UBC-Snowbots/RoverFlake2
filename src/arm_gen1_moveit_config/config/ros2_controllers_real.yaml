@@ -33,3 +33,13 @@ arm_controller:
       joint_4: {p: 1.0, i: 0.0, d: 0.0, i_clamp: 0.0, ff_velocity_scale: 1.0}
       joint_5: {p: 1.0, i: 0.0, d: 0.0, i_clamp: 0.0, ff_velocity_scale: 1.0}
       joint_6: {p: 1.0, i: 0.0, d: 0.0, i_clamp: 0.0, ff_velocity_scale: 1.0}
+    # Safety: if a joint gets more than 0.2 rad (~11 deg) off the plan, stop the move and hold
+    constraints:
+      goal_time: 2.0
+      stopped_velocity_tolerance: 0.05  # sim reports up to 0.032 rad/s while holding still
+      joint_1: {trajectory: 0.2, goal: 0.05}
+      joint_2: {trajectory: 0.2, goal: 0.05}
+      joint_3: {trajectory: 0.2, goal: 0.05}
+      joint_4: {trajectory: 0.2, goal: 0.05}
+      joint_5: {trajectory: 0.2, goal: 0.05}
+      joint_6: {trajectory: 0.2, goal: 0.05}

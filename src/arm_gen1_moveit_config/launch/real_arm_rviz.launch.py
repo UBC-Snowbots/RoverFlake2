@@ -8,9 +8,13 @@ arm_controller starts INACTIVE so nothing moves until you home the arm and turn 
   ros2 control switch_controllers --activate arm_controller
 
 Usage:
-  ros2 launch arm_gen1_moveit_config real_arm_rviz.launch.py
+  ros2 launch arm_gen1_moveit_config real_arm_rviz.launch.py                  # real arm
+  ros2 launch arm_gen1_moveit_config real_arm_rviz.launch.py hardware:=unity  # SimFlake arm (needs rosbridge)
 """
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
 from moveit_configs_utils.launches import (
@@ -22,6 +26,10 @@ from moveit_configs_utils.launches import (
 
 
 def generate_launch_description():
+    hardware = LaunchConfiguration("hardware")
+    is_real = PythonExpression(["'", hardware, "' == 'real'"])
+    is_unity = PythonExpression(["'", hardware, "' == 'unity'"])
+
     moveit_config = (
         MoveItConfigsBuilder("dev_arm", package_name="arm_gen1_moveit_config")
         .robot_description(file_path="config/dev_arm_real.urdf.xacro")
@@ -54,16 +62,36 @@ def generate_launch_description():
         output="screen",
         # The broadcaster owns /joint_states, so the driver's raw readings go here instead
         remappings=[("/joint_states", "/arm/joint_states")],
+        condition=IfCondition(is_real),
     )
 
     translator = Node(
         package="arm_control",
         executable="arm_velocity_translator.py",
         output="screen",
+        condition=IfCondition(is_real),
+    )
+
+    # The Unity arm turns the same way as RViz on every joint (needs motor_dirs all 1 in SimFlake ArmController.cs)
+    translator_unity = Node(
+        package="arm_control",
+        executable="arm_velocity_translator.py",
+        output="screen",
+        parameters=[{"axis_dirs": [1, 1, 1, 1, 1, 1], "speed_scale": 1.0}],
+        condition=IfCondition(is_unity),
+    )
+
+    # The table in the Unity ArmScene, so MoveIt plans around it
+    unity_table = Node(
+        package="arm_control",
+        executable="unity_table.py",
+        output="screen",
+        condition=IfCondition(is_unity),
     )
 
     return LaunchDescription(
         [
+            DeclareLaunchArgument("hardware", default_value="real", description="real or unity"),
             generate_static_virtual_joint_tfs_launch(moveit_config),
             generate_rsp_launch(moveit_config),
             generate_move_group_launch(moveit_config),
@@ -73,5 +101,7 @@ def generate_launch_description():
             arm_controller_spawner,
             stepper_arm_driver,
             translator,
+            translator_unity,
+            unity_table,
         ]
     )

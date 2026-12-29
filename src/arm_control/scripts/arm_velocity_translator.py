@@ -19,11 +19,16 @@ MAX_DEG_S = [50.0, 23.0, 30.0, 90.0, 55.0, 90.0]
 DEADBAND_DEG_S = 0.05
 # Stop the arm if commands stop arriving for this long
 TIMEOUT_S = 0.25
+# Firmware moves at half the deg/s it is sent (each step is a high and a low timer tick), so send double
+FIRMWARE_SPEED_FIX = 1.0
 
 
 class ArmVelocityTranslator(Node):
     def __init__(self):
         super().__init__("arm_velocity_translator")
+        # The launch file overrides these for the Unity sim (no flips, no speed fix)
+        self.axis_dirs = self.declare_parameter("axis_dirs", AXIS_DIRS).value
+        self.speed_scale = self.declare_parameter("speed_scale", FIRMWARE_SPEED_FIX).value
         self.pub = self.create_publisher(ArmCommand, "/arm/command", 10)
         self.create_subscription(JointState, "/arm/joint_commands", self.on_command, 10)
         self.create_timer(0.05, self.watchdog)
@@ -38,11 +43,11 @@ class ArmVelocityTranslator(Node):
 
         deg_s = []
         for i, joint in enumerate(JOINTS):
-            v = math.degrees(velocity_of[joint]) * AXIS_DIRS[i]
+            v = math.degrees(velocity_of[joint]) * self.axis_dirs[i]
             v = max(-MAX_DEG_S[i], min(MAX_DEG_S[i], v))
             if abs(v) < DEADBAND_DEG_S:
                 v = 0.0
-            deg_s.append(v)
+            deg_s.append(v * self.speed_scale)
 
         any_motion = any(v != 0.0 for v in deg_s)
         if any_motion or self.moving:
@@ -57,7 +62,7 @@ class ArmVelocityTranslator(Node):
 
     def send_velocities(self, deg_s):
         out = ArmCommand()
-        out.cmd_type = "V"
+        out.cmd_type = ord("V")  # char fields take the letter as a number in Python
         out.velocities = deg_s + [0.0]
         out.end_effector = 0.0
         self.pub.publish(out)
